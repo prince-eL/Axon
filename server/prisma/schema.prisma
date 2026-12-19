@@ -1,0 +1,209 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  CENTRAL_ADMIN
+  SCHOOL_ADMIN
+  STUDENT
+}
+
+/// Self-registered students start PENDING until their school admin approves them.
+enum AccountStatus {
+  PENDING
+  ACTIVE
+  SUSPENDED
+  REJECTED
+}
+
+enum BoardKind {
+  GLOBAL
+  SCHOOL
+  PERSONAL
+}
+
+enum AccessStatus {
+  PENDING
+  APPROVED
+}
+
+enum ReportStatus {
+  OPEN
+  RESOLVED
+  DISMISSED
+}
+
+enum AuditOutcome {
+  SUCCESS
+  FAILURE
+}
+
+model School {
+  id          String   @id @default(uuid())
+  name        String   @unique
+  district    String?
+  country     String   @default("Uganda")
+  passkeyHash String
+  createdAt   DateTime @default(now())
+
+  users User[]
+  board Board?
+}
+
+model User {
+  id           String        @id @default(uuid())
+  /// Always stored lowercase so lookups are case-insensitive.
+  username     String        @unique
+  displayName  String
+  passwordHash String
+  role         Role
+  status       AccountStatus @default(PENDING)
+  schoolId     String?
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  school        School?                   @relation(fields: [schoolId], references: [id])
+  sessions      Session[]
+  personalBoard Board?                    @relation("PersonalBoardOwner")
+  posts         Post[]                    @relation("PostAuthor")
+  boardAccess   BoardAccess[]
+  conversations ConversationParticipant[]
+  messages      Message[]                 @relation("MessageSender")
+  reports       Report[]                  @relation("ReportReporter")
+
+  @@index([schoolId, status])
+}
+
+/// The id is the SHA-256 of the cookie token, so a database leak does not expose live sessions.
+model Session {
+  id        String   @id
+  userId    String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model Board {
+  id        String    @id @default(uuid())
+  kind      BoardKind
+  schoolId  String?   @unique
+  ownerId   String?   @unique
+  createdAt DateTime  @default(now())
+
+  school       School?       @relation(fields: [schoolId], references: [id])
+  owner        User?         @relation("PersonalBoardOwner", fields: [ownerId], references: [id])
+  posts        Post[]
+  accessGrants BoardAccess[]
+}
+
+model Post {
+  id         String    @id @default(uuid())
+  boardId    String
+  authorId   String
+  body       String
+  createdAt  DateTime  @default(now())
+  hiddenAt   DateTime?
+  hiddenById String?
+
+  board   Board    @relation(fields: [boardId], references: [id])
+  author  User     @relation("PostAuthor", fields: [authorId], references: [id])
+  reports Report[]
+
+  @@index([boardId, createdAt(sort: Desc), id])
+}
+
+/// Who may read a personal board besides its owner.
+model BoardAccess {
+  boardId   String
+  userId    String
+  status    AccessStatus @default(PENDING)
+  createdAt DateTime     @default(now())
+
+  board Board @relation(fields: [boardId], references: [id], onDelete: Cascade)
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([boardId, userId])
+  @@index([userId])
+}
+
+model Conversation {
+  id            String   @id @default(uuid())
+  subject       String
+  createdAt     DateTime @default(now())
+  lastMessageAt DateTime @default(now())
+
+  participants ConversationParticipant[]
+  messages     Message[]
+}
+
+model ConversationParticipant {
+  conversationId String
+  userId         String
+  lastReadAt     DateTime?
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  user         User         @relation(fields: [userId], references: [id])
+
+  @@id([conversationId, userId])
+  @@index([userId])
+}
+
+model Message {
+  id             String    @id @default(uuid())
+  conversationId String
+  senderId       String
+  body           String
+  createdAt      DateTime  @default(now())
+  hiddenAt       DateTime?
+  hiddenById     String?
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  sender       User         @relation("MessageSender", fields: [senderId], references: [id])
+  reports      Report[]
+
+  @@index([conversationId, createdAt])
+}
+
+model Report {
+  id           String       @id @default(uuid())
+  reporterId   String
+  postId       String?
+  messageId    String?
+  /// The author's school, so the right school admin sees the report.
+  authorSchoolId String?
+  reason       String
+  status       ReportStatus @default(OPEN)
+  createdAt    DateTime     @default(now())
+  resolvedAt   DateTime?
+  resolvedById String?
+
+  reporter User     @relation("ReportReporter", fields: [reporterId], references: [id])
+  post     Post?    @relation(fields: [postId], references: [id])
+  message  Message? @relation(fields: [messageId], references: [id])
+
+  @@index([status, authorSchoolId, createdAt])
+}
+
+/// Append-only: a trigger in the migration rejects UPDATE and DELETE.
+model AuditLog {
+  id         BigInt       @id @default(autoincrement())
+  actorId    String?
+  action     String
+  targetType String?
+  targetId   String?
+  schoolId   String?
+  outcome    AuditOutcome
+  metadata   Json?
+  createdAt  DateTime     @default(now())
+
+  @@index([createdAt])
+  @@index([schoolId, createdAt])
+}

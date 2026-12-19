@@ -1,0 +1,53 @@
+/*
+ * Axon design tokens: "yearbook".
+ * Navy like a cloth-bound school yearbook, cream like its paper, marigold like a pen mark.
+ * Flat colours, printed rules and one hand-drawn stroke instead of glows and glass.
+ * System fonts only, so nothing is downloaded on slow connections.
+ * Contrast (WCAG AA) against --color-navy: cream 13:1, muted 9:1, marigold 8.6:1;
+ * navy text on cream buttons 13:1.
+ */
+:root {
+  --color-navy-deep: #081638;
+  --color-navy: #0c1e48;
+  --color-navy-raised: #112a5c;
+  --color-rule: rgba(243, 233, 210, 0.22);
+  --color-rule-strong: rgba(243, 233, 210, 0.55);
+
+  --color-cream: #f3e9d2;
+  --color-cream-muted: #b9c3da;
+  --color-marigold: #e8b931;
+  --color-paper: #fbf7ee;
+  --color-ink: #0c1e48;
+
+  --color-success: #9fdcaf;
+  --color-error: #ffb4a8;
+  --color-focus: #e8b931;
+
+  /* Didot/Bodoni where installed (macOS), falling back to the best local serif. */
+  --font-display:
+    Didot, 'Bodoni 72', 'Bodoni MT', 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia,
+    serif;
+  --font-text: 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif;
+  --font-ui: system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', sans-serif;
+  --font-mono: ui-monospace, 'SFMono-Regular', Menlo, Consolas, 'Liberation Mono', monospace;
+
+  --text-small: 0.875rem;
+  --text-body: 1.0625rem;
+  --text-title: 1.5rem;
+  --text-display: clamp(2.5rem, 6vw, 4.25rem);
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 16px;
+  --space-4: 24px;
+  --space-5: 32px;
+  --space-6: 56px;
+
+  --radius: 3px;
+  --measure: 58rem;
+
+  /* A wobbly marker line, drawn once by hand as an SVG path rather than a perfect ellipse. */
+  --stroke-marker: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 12' preserveAspectRatio='none'%3E%3Cpath d='M3 8.5C28 5 52 9.5 81 6.8s62-3.9 87-1.6c12 1.1 22 2.6 29 3.4' fill='none' stroke='%23e8b931' stroke-width='3.2' stroke-linecap='round'/%3E%3C/svg%3E");
+  /* Fine paper grain, tiled. Rasterised once, so it costs nothing while scrolling. */
+  --texture-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .05 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
