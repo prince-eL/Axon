@@ -1,9 +1,11 @@
 import { randomBytes, scrypt, timingSafeEqual, createHash, type ScryptOptions } from 'node:crypto';
 
-// OWASP-recommended scrypt cost (N=2^17, r=8, p=1). Used for both passwords and school passkeys.
-const SCRYPT_COST = 2 ** 17;
+// OWASP's low-memory scrypt profile (N=2^15, r=8, p=3): equivalent strength to N=2^17/p=1 but
+// 32 MiB per hash instead of 128 MiB, so several sign-ins at once fit on a 512 MB host.
+// Hashes store their own parameters, so hashes made with older settings still verify.
+const SCRYPT_COST = 2 ** 15;
 const SCRYPT_BLOCK_SIZE = 8;
-const SCRYPT_PARALLELISM = 1;
+const SCRYPT_PARALLELISM = 3;
 const KEY_LENGTH = 64;
 const SALT_LENGTH = 16;
 const SCRYPT_MAX_MEMORY = 256 * 1024 * 1024;

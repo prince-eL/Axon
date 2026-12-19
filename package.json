@@ -12,7 +12,9 @@
     "typecheck": "npm run typecheck -w server && npm run typecheck -w client",
     "lint": "eslint .",
     "format": "prettier --write .",
-    "test": "npm test -w server"
+    "test": "npm test -w server",
+    "build": "npm run build -w client && npm run build -w server",
+    "start": "npm start -w server"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
@@ -28,5 +30,8 @@
     "@prisma/engines@6.19.3": true,
     "esbuild@0.28.2": true
   },
-  "type": "module"
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  }
 }

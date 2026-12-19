@@ -3,6 +3,8 @@ import helmet from 'helmet';
 import cookieParser from 'cookie-parser';
 import { pinoHttp } from 'pino-http';
 import { randomUUID } from 'node:crypto';
+import { fileURLToPath } from 'node:url';
+import { config } from './config.js';
 import { logger } from './logger.js';
 import { AppError } from './errors.js';
 import { loadViewer, rejectForeignOrigins } from './auth/middleware.js';
@@ -16,6 +18,9 @@ import { centralRouter } from './admin/central.js';
 import { directoryRouter } from './directory.js';
 
 const MAX_JSON_BODY = '32kb';
+const ONE_YEAR_SECONDS = 365 * 24 * 60 * 60;
+// Resolves to client/dist from both server/src (tsx) and server/dist (compiled).
+const CLIENT_BUILD_DIR = fileURLToPath(new URL('../../client/dist/', import.meta.url));
 
 export function createApp() {
   const app = express();
@@ -49,8 +54,30 @@ export function createApp() {
   app.use('/api/central', centralRouter);
 
   app.use('/api', (_req, _res, next) => next(new AppError(404, 'NOT_FOUND', 'No such endpoint')));
+  // In development Vite serves the client; in production this one service serves both.
+  if (config.isProduction) serveClientApp(app);
   app.use(handleError);
   return app;
+}
+
+/**
+ * Serves the built React app. Hashed files in /assets never change, so browsers may cache them
+ * for a year; index.html is always revalidated so a new deploy is picked up straight away.
+ * Any other non-API path returns index.html so links like /mail/123 work when opened directly.
+ */
+function serveClientApp(app: express.Express) {
+  app.use(
+    '/assets',
+    express.static(`${CLIENT_BUILD_DIR}assets`, {
+      maxAge: ONE_YEAR_SECONDS * 1000,
+      immutable: true,
+    }),
+  );
+  app.use(express.static(CLIENT_BUILD_DIR, { index: false, maxAge: 0 }));
+  app.get(/^\/(?!api\/).*/, (_req, res) => {
+    res.setHeader('Cache-Control', 'no-cache');
+    res.sendFile('index.html', { root: CLIENT_BUILD_DIR });
+  });
 }
 
 /** Known errors get their own message; anything else is logged and returned as a generic 500. */
