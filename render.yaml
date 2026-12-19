@@ -1,0 +1,44 @@
+# Render Blueprint: one web service (API + built React app) and one Postgres database.
+# Create it from the Render dashboard: New > Blueprint > pick this repository.
+services:
+  - type: web
+    name: axon
+    runtime: node
+    plan: free
+    # Frankfurt is Render's closest region to East Africa.
+    region: frankfurt
+    # Dev dependencies (Vite, TypeScript, Prisma CLI) are needed to build, even with NODE_ENV=production.
+    buildCommand: npm ci --include=dev && npm run build
+    # Migrations run before the server starts. On a paid plan, move `npm run db:deploy -w server`
+    # to preDeployCommand so a failed migration stops the deploy instead of the start-up.
+    startCommand: npm run db:deploy -w server && npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: '24'
+      - key: NODE_ENV
+        value: production
+      # Render sits behind one proxy; this lets rate limits see each visitor's real address.
+      - key: TRUST_PROXY
+        value: '1'
+      - key: DATABASE_URL
+        fromDatabase:
+          name: axon-db
+          property: connectionString
+      - key: SEED_DEMO_DATA
+        value: 'false'
+      # Secrets: Render asks for these when the Blueprint is created. Never commit them.
+      - key: CENTRAL_ADMIN_USERNAME
+        sync: false
+      - key: CENTRAL_ADMIN_PASSWORD
+        sync: false
+      - key: CENTRAL_PASSKEY
+        sync: false
+      # ALLOWED_ORIGINS is optional: the app falls back to Render's RENDER_EXTERNAL_URL.
+      # Set it only when adding a custom domain, e.g. https://axon.example.ug
+
+databases:
+  - name: axon-db
+    plan: free
+    region: frankfurt
+    postgresMajorVersion: '16'
