@@ -12,7 +12,7 @@ Sign-in needs a **username, password and school passkey**. Students register the
 
 ## Run locally
 
-Requires Node 24 and Docker.
+Requires Node 24 and Docker. The full guide for a new developer, including Git setup, the branch workflow and troubleshooting, is in [docs/SETUP.md](docs/SETUP.md).
 
 ```bash
 npm install
@@ -27,6 +27,10 @@ npm run dev:client                      # app on http://localhost:5180
 Demo accounts (only when `SEED_DEMO_DATA=true`) use the password `demo-password-123`:
 `hillside_admin`, `amara.k`, `joel.m` (passkey `hillside-2026`) and `lakeside_admin`, `grace.a` (passkey `lakeside-2026`).
 The central admin uses `CENTRAL_ADMIN_*` and `CENTRAL_PASSKEY` from `server/.env`.
+
+## Deploy
+
+Axon deploys to [Render](https://render.com) as one web service (API and React app together) plus Postgres, defined in [`render.yaml`](render.yaml). See [docs/SETUP.md](docs/SETUP.md#10-deploying-to-render) for the steps.
 
 ## Checks
 
@@ -47,5 +51,7 @@ Most users are children, so these are deliberate:
 - Passwords and passkeys are hashed with scrypt. Sessions are random tokens in an HttpOnly, SameSite cookie, stored hashed and re-checked on every request, so a suspension takes effect at once.
 - Login, registration and user lookup are rate-limited. Login failures look the same whether the username, password or passkey was wrong.
 - Security and moderation events go to an `AuditLog` table that a database trigger makes append-only.
+
 # Axon
+
 # Axon
