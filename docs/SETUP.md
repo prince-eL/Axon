@@ -116,10 +116,11 @@ The app deploys as one Render web service (API and React app together) plus a Re
 2. **New > Blueprint**, pick the repository and the `main` branch. Render reads `render.yaml`.
 3. When asked, enter `CENTRAL_ADMIN_USERNAME`, `CENTRAL_ADMIN_PASSWORD` and `CENTRAL_PASSKEY`. Use strong values, different from your local ones.
 4. Wait for the first deploy to finish (the build takes a few minutes).
-5. Open the service's **Shell** tab and run `npm run db:seed -w server` once to create the central admin.
-6. Visit the `onrender.com` URL and sign in as the central admin.
+5. Visit the `onrender.com` URL and sign in with the three values from step 3. The central admin account is created automatically when the service starts, so no shell is needed.
 
-**After that:** every merge to `main` deploys automatically. Database migrations run as the service starts.
+**After that:** every merge to `main` deploys automatically. Database migrations and the seed run each time the service starts.
+
+**Forgot the central admin password?** In Render, open the `axon` service > **Environment**, change `CENTRAL_ADMIN_PASSWORD`, and save (Render redeploys). On start-up the app updates the password, signs the admin out of every device, and records the change in the audit log. Changing `CENTRAL_ADMIN_USERNAME` instead creates a second central admin rather than renaming the first.
 
 **Good to know on the free plan:** the service sleeps after about 15 minutes without visitors, so the first visit afterwards takes up to a minute, and a free database expires after about 30 days. Check Render's pricing page and move to paid plans (with backups) before real students use Axon.
 
