@@ -1,12 +1,15 @@
 import { Router } from 'express';
-import { rateLimit } from 'express-rate-limit';
+import { createRateLimiter, FIFTEEN_MINUTES_MS } from './rateLimiting.js';
 import { db } from './db.js';
 import { notFound } from './errors.js';
 import { requireViewer } from './auth/middleware.js';
 import { parseInput, usernameSchema } from './validation.js';
 
-const FIFTEEN_MINUTES_MS = 15 * 60 * 1000;
-const lookupLimiter = rateLimit({ windowMs: FIFTEEN_MINUTES_MS, limit: 60, standardHeaders: true });
+const lookupLimiter = createRateLimiter({
+  windowMs: FIFTEEN_MINUTES_MS,
+  limit: 60,
+  waitDescription: '15 minutes',
+});
 
 export const directoryRouter = Router();
 
