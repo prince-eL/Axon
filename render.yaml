@@ -11,7 +11,7 @@ services:
     buildCommand: npm ci --include=dev && npm run build
     # Migrations run before the server starts. On a paid plan, move `npm run db:deploy -w server`
     # to preDeployCommand so a failed migration stops the deploy instead of the start-up.
-    startCommand: npm run db:deploy -w server && npm start
+    startCommand: npm run db:deploy -w server && npm run db:seed -w server && npm start
     healthCheckPath: /api/health
     envVars:
       - key: NODE_VERSION

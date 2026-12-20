@@ -1,5 +1,5 @@
 import { Router, type Response } from 'express';
-import { rateLimit } from 'express-rate-limit';
+import { createRateLimiter, FIFTEEN_MINUTES_MS, ONE_HOUR_MS } from '../rateLimiting.js';
 import { z } from 'zod';
 import type { Prisma } from '@prisma/client';
 import { db } from '../db.js';
@@ -18,11 +18,16 @@ import { createSession, deleteSession, SESSION_COOKIE, SESSION_LIFETIME_MS } fro
 import { decideLogin } from './loginRules.js';
 import { requireViewer } from './middleware.js';
 
-const FIFTEEN_MINUTES_MS = 15 * 60 * 1000;
-const ONE_HOUR_MS = 60 * 60 * 1000;
-
-const loginLimiter = rateLimit({ windowMs: FIFTEEN_MINUTES_MS, limit: 10, standardHeaders: true });
-const registerLimiter = rateLimit({ windowMs: ONE_HOUR_MS, limit: 10, standardHeaders: true });
+const loginLimiter = createRateLimiter({
+  windowMs: FIFTEEN_MINUTES_MS,
+  limit: 10,
+  waitDescription: '15 minutes',
+});
+const registerLimiter = createRateLimiter({
+  windowMs: ONE_HOUR_MS,
+  limit: 10,
+  waitDescription: 'an hour',
+});
 
 const loginSchema = z.object({
   username: usernameSchema,

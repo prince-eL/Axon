@@ -1,7 +1,8 @@
 import { PrismaClient, type Role } from '@prisma/client';
-import { hashSecret } from '../src/auth/passwords.js';
+import { recordAudit } from '../src/audit.js';
+import { hashSecret, verifySecret } from '../src/auth/passwords.js';
 
-/** Bootstraps the central admin and global board; optionally adds two demo schools. Safe to re-run. */
+/** Bootstraps the central admin and global board; optionally adds two demo schools. Safe to run on every start. */
 const db = new PrismaClient();
 
 const DEMO_PASSWORD = 'demo-password-123';
@@ -41,20 +42,68 @@ function requireEnv(name: string): string {
   return value;
 }
 
+/**
+ * Creates the central admin, or brings its password in line with CENTRAL_ADMIN_PASSWORD.
+ * The host's environment is the source of truth, so a forgotten password is reset by changing
+ * the variable and redeploying; no database shell is needed (Render's free plan has none).
+ */
 async function seedCentralAdmin() {
   const username = requireEnv('CENTRAL_ADMIN_USERNAME').toLowerCase();
-  const passwordHash = await hashSecret(requireEnv('CENTRAL_ADMIN_PASSWORD'));
-  await db.user.upsert({
-    where: { username },
-    update: {},
-    create: {
-      username,
-      displayName: 'Axon Central Admin',
-      passwordHash,
-      role: 'CENTRAL_ADMIN',
-      status: 'ACTIVE',
-    },
+  const password = requireEnv('CENTRAL_ADMIN_PASSWORD');
+
+  const existing = await db.user.findUnique({ where: { username } });
+  if (!existing) {
+    await createCentralAdmin(username, password);
+    return;
+  }
+  // Never take over someone else's account just because the configured name matches it.
+  if (existing.role !== 'CENTRAL_ADMIN') {
+    throw new Error(
+      `Username "${username}" belongs to a ${existing.role} account; choose another CENTRAL_ADMIN_USERNAME`,
+    );
+  }
+  if (!(await verifySecret(password, existing.passwordHash))) {
+    await resetCentralAdminPassword(existing.id, password);
+  }
+}
+
+async function createCentralAdmin(username: string, password: string) {
+  const passwordHash = await hashSecret(password);
+  await db.$transaction(async (tx) => {
+    const user = await tx.user.create({
+      data: {
+        username,
+        displayName: 'Axon Central Admin',
+        passwordHash,
+        role: 'CENTRAL_ADMIN',
+        status: 'ACTIVE',
+      },
+    });
+    await recordAudit(seedAuditEntry('central_admin.create', user.id), tx);
   });
+  console.log(`Created central admin "${username}"`);
+}
+
+async function resetCentralAdminPassword(userId: string, password: string) {
+  const passwordHash = await hashSecret(password);
+  await db.$transaction(async (tx) => {
+    await tx.user.update({ where: { id: userId }, data: { passwordHash } });
+    // Sessions were issued under the old password, so sign the admin out everywhere.
+    await tx.session.deleteMany({ where: { userId } });
+    await recordAudit(seedAuditEntry('central_admin.password_reset', userId), tx);
+  });
+  console.log('Central admin password updated from CENTRAL_ADMIN_PASSWORD');
+}
+
+function seedAuditEntry(action: string, userId: string) {
+  return {
+    actorId: null,
+    action,
+    outcome: 'SUCCESS' as const,
+    targetType: 'User',
+    targetId: userId,
+    metadata: { source: 'seed' },
+  };
 }
 
 async function seedGlobalBoard() {
